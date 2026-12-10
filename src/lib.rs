@@ -44,3 +44,9 @@ pub mod wire;
 pub use blob::{BreachKey, JusticeKitV0};
 pub use client::{PendingBackup, TowerConfig, WatchtowerClient};
 pub use wire::BlobType;
+
+/// Arti's TLS (rustls) needs a process-wide crypto provider chosen before the first
+/// Tor client is built. Safe to call any number of times.
+pub(crate) fn ensure_tls_provider() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}

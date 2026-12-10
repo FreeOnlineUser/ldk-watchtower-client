@@ -79,7 +79,7 @@ pub struct WatchtowerClient {
     config: TowerConfig,
     session: Option<TowerSession>,
     /// Cached Tor client (bootstrapped lazily on first use).
-    tor_client: Option<Arc<TokioMutex<Option<TorClient<PreferredRuntime>>>>>,
+    tor_client: Option<Arc<TokioMutex<Option<Arc<TorClient<PreferredRuntime>>>>>>,
 }
 
 impl WatchtowerClient {
@@ -97,16 +97,17 @@ impl WatchtowerClient {
     }
 
     /// Bootstrap or reuse the embedded Tor client.
-    async fn get_tor_client(&self, state_dir: &str, cache_dir: &str) -> io::Result<TorClient<PreferredRuntime>> {
+    async fn get_tor_client(&self, state_dir: &str, cache_dir: &str) -> io::Result<Arc<TorClient<PreferredRuntime>>> {
         let tor_mutex = self.tor_client.as_ref().ok_or_else(|| {
             io::Error::new(io::ErrorKind::InvalidInput, "Tor not configured")
         })?;
 
-        let mut guard: tokio::sync::MutexGuard<'_, Option<TorClient<PreferredRuntime>>> = tor_mutex.lock().await;
+        let mut guard: tokio::sync::MutexGuard<'_, Option<Arc<TorClient<PreferredRuntime>>>> = tor_mutex.lock().await;
         if let Some(ref client) = *guard {
-            return Ok(client.clone());
+            return Ok(Arc::clone(client));
         }
 
+        crate::ensure_tls_provider();
         info!("Bootstrapping embedded Tor client...");
 
         // Configure Arti with our storage paths
@@ -124,7 +125,7 @@ impl WatchtowerClient {
             .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("Tor bootstrap failed: {}", e)))?;
 
         info!("Tor client bootstrapped successfully");
-        *guard = Some(client.clone());
+        *guard = Some(Arc::clone(&client));
         Ok(client)
     }
 

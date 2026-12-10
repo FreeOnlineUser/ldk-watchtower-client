@@ -61,6 +61,7 @@ pub fn start(state_dir: &str, cache_dir: &str, port: u16) -> Result<(), io::Erro
         let config = builder.build()
             .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("config: {}", e)))?;
 
+        crate::ensure_tls_provider();
         info!("Bootstrapping Arti...");
         let client = TorClient::create_bootstrapped(config).await
             .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("bootstrap: {}", e)))?;
@@ -69,7 +70,6 @@ pub fn start(state_dir: &str, cache_dir: &str, port: u16) -> Result<(), io::Erro
         Ok::<_, io::Error>(client)
     })?;
 
-    let tor_client = Arc::new(tor_client);
     let (stop_tx, stop_rx) = watch::channel(false);
 
     // Spawn the listener loop
