@@ -18,6 +18,21 @@ struct ClientHandle {
 
 static HANDLE: Mutex<Option<ClientHandle>> = Mutex::new(None);
 
+/// Route `log` output to logcat (tag "wtclient"). Safe to call every time.
+fn init_logging() {
+    #[cfg(target_os = "android")]
+    {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            android_logger::init_once(
+                android_logger::Config::default()
+                    .with_max_level(log::LevelFilter::Info)
+                    .with_tag("wtclient"),
+            );
+        });
+    }
+}
+
 /// Initialize a watchtower client and connect to the tower.
 ///
 /// # Parameters
@@ -37,6 +52,7 @@ pub extern "C" fn wtclient_connect(
     max_updates: u16,
     sweep_fee_rate: u64,
 ) -> i32 {
+    init_logging();
     let address = unsafe {
         if address.is_null() { return -1; }
         match std::ffi::CStr::from_ptr(address).to_str() {
@@ -117,6 +133,7 @@ pub extern "C" fn wtclient_send_backup(
     to_remote_pubkey: *const u8,
     to_remote_sig: *const u8,
 ) -> i32 {
+    init_logging();
     // Safety: all pointers must be valid
     if breach_txid.is_null() || rev_pubkey.is_null() || local_delay_pubkey.is_null()
         || sweep_addr.is_null() || to_local_sig.is_null()
@@ -185,6 +202,7 @@ pub extern "C" fn wtclient_send_backup(
 /// Disconnect from the tower and clean up.
 #[no_mangle]
 pub extern "C" fn wtclient_disconnect() {
+    init_logging();
     let mut handle = HANDLE.lock().unwrap();
     *handle = None;
 }
@@ -194,6 +212,7 @@ pub extern "C" fn wtclient_disconnect() {
 /// Returns 1 if connected, 0 if not.
 #[no_mangle]
 pub extern "C" fn wtclient_is_connected() -> i32 {
+    init_logging();
     let handle = HANDLE.lock().unwrap();
     match handle.as_ref() {
         Some(h) if h.client.is_connected() => 1,
@@ -206,6 +225,7 @@ pub extern "C" fn wtclient_is_connected() -> i32 {
 /// Returns remaining count, or -1 if not connected.
 #[no_mangle]
 pub extern "C" fn wtclient_remaining_updates() -> i32 {
+    init_logging();
     let handle = HANDLE.lock().unwrap();
     match handle.as_ref() {
         Some(h) => match h.client.remaining_updates() {
@@ -224,6 +244,7 @@ pub extern "C" fn wtclient_test_connection(
     tower_pubkey: *const u8,
     client_key: *const u8,
 ) -> i32 {
+    init_logging();
     let address = unsafe {
         if address.is_null() { return -1; }
         match std::ffi::CStr::from_ptr(address).to_str() {
@@ -282,6 +303,7 @@ pub extern "C" fn wtclient_test_connection_tor(
     state_dir: *const c_char,
     cache_dir: *const c_char,
 ) -> i32 {
+    init_logging();
     let onion_address = unsafe {
         if onion_address.is_null() { return -1; }
         match std::ffi::CStr::from_ptr(onion_address).to_str() {
@@ -368,6 +390,7 @@ pub extern "C" fn arti_start_socks(
     cache_dir: *const c_char,
     port: u16,
 ) -> i32 {
+    init_logging();
     let state_dir_str = unsafe {
         if state_dir.is_null() { return -1; }
         match std::ffi::CStr::from_ptr(state_dir).to_str() {
@@ -398,6 +421,7 @@ pub extern "C" fn arti_start_socks(
 /// 0 on success, -1 if not running.
 #[no_mangle]
 pub extern "C" fn arti_stop_socks() -> i32 {
+    init_logging();
     if !crate::socks::is_running() {
         return -1;
     }
@@ -411,6 +435,7 @@ pub extern "C" fn arti_stop_socks() -> i32 {
 /// 1 if running, 0 if not.
 #[no_mangle]
 pub extern "C" fn arti_is_running() -> i32 {
+    init_logging();
     if crate::socks::is_running() { 1 } else { 0 }
 }
 
@@ -438,6 +463,7 @@ pub extern "C" fn wtclient_connect_socks(
     sweep_fee_rate: u64,
     proxy_addr: *const c_char,
 ) -> i32 {
+    init_logging();
     let address = unsafe {
         if address.is_null() { return -1; }
         match std::ffi::CStr::from_ptr(address).to_str() {
@@ -523,6 +549,7 @@ pub extern "C" fn wtclient_connect_tor(
     state_dir: *const c_char,
     cache_dir: *const c_char,
 ) -> i32 {
+    init_logging();
     let onion_address = unsafe {
         if onion_address.is_null() { return -1; }
         match std::ffi::CStr::from_ptr(onion_address).to_str() {

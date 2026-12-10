@@ -38,6 +38,8 @@ byteorder = "1.5"
 
 # Logging
 log = "0.4"
+# Arti reports through tracing; with this feature those events reach `log` too
+tracing = { version = "0.1", features = ["log"] }
 
 # Random nonces
 rand = "0.9"
@@ -46,3 +48,7 @@ rand = "0.9"
 tokio = { version = "1", features = ["full"] }
 env_logger = "0.11"
 hex = "0.4.3"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# Without this nothing the library logs is visible on the phone
+android_logger = "0.14"
